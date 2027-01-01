@@ -499,6 +499,45 @@ class TestValidationErrorMessages(TestCase):
             ),
         )
 
+    def test_additionalProperties_patternProperties_named_groups(self):
+        # Patterns must be matched independently: joining them into a
+        # single regex raises on reused named groups.
+        schema = {
+            "patternProperties": {
+                "(?P<x>a)": {},
+                "(?P<x>b)": {},
+            },
+            "additionalProperties": False,
+        }
+        validator = validators.Draft202012Validator(schema)
+        self.assertTrue(validator.is_valid({"a": 1, "b": 2}))
+        self.assertFalse(validator.is_valid({"a": 1, "c": 3}))
+
+    def test_additionalProperties_patternProperties_inline_flags(self):
+        # Inline flags in one pattern must neither raise (when the
+        # pattern is not first) nor leak into the other patterns.
+        schema = {
+            "patternProperties": {
+                "a": {},
+                "(?i)b": {},
+            },
+            "additionalProperties": False,
+        }
+        validator = validators.Draft202012Validator(schema)
+        self.assertTrue(validator.is_valid({"a": 1, "B": 2}))
+        self.assertFalse(validator.is_valid({"A": 1, "b": 2}))
+
+        schema = {
+            "patternProperties": {
+                "(?i)a": {},
+                "b": {},
+            },
+            "additionalProperties": False,
+        }
+        validator = validators.Draft202012Validator(schema)
+        self.assertTrue(validator.is_valid({"A": 1, "b": 2}))
+        self.assertFalse(validator.is_valid({"A": 1, "B": 2}))
+
     def test_False_schema(self):
         message = self.message_for(
             instance="something",
